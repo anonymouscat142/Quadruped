@@ -74,26 +74,34 @@ void loop() {
   //Receiver input
   ch1Value = readChannel(CH1, -100, 100, 0);
   ch2Value = readChannel(CH2, -100, 100, 0);
-  ch3Value = readChannel(CH3, -100, 100, -100);
+  ch3Value = readChannel(CH3, -100, 100, 0);
   ch4Value = readChannel(CH4, -100, 100, 0);
   ch5Value = redSwitch(CH5, false);
 
-  float z = (ch2Value + 100) / 21.5 - .65; if(z < 0){z = 0;}  //vertical input 0 to 8.5ish
-  float y = (ch1Value) / -28.57;                                //horizontal input -3.5 to 3.5 ish
-  Serial.print(z); Serial.print("  "); Serial.print(y);
+  float z = (ch2Value + 100) / 21.5 - .65; if(z < 0.01){z = 0.01;}  //vertical input 0 to 8.5ish
+  float y = (ch1Value) / -28.57;                              //horizontal input -3.5 to 3.5 ish
+  float x = (ch4Value) / 33.33;                               //side-side input -3 to 3 ish
+  Serial.print("x: ");Serial.print(x); Serial.print("  y: "); Serial.print(y); Serial.print("  z: "); Serial.print(z);
 
-  int serv_0_angle, serv_1_angle;
-  float kneeAngle;
+  //KINEMATICS -----------------------------
+  int serv_0_angle, serv_1_angle, serv_2_angle;
+  float kneeAngle, hipAngle, length;
+
+  //X kinematics ---------
+  if(z>=1){hipAngle = atan(x/z) * 57.2958;}
+  else{hipAngle=0;}
+  length = sqrt((sq(z) + sq(x)) + 1);
+  serv_2_angle = hipAngle + 90;
 
   //Y kinematics ---------
-  float length = sqrt(sq(z) + sq(y));
-  int offset = atan(y / z) * 57.2958;
+  length = length + (length - sqrt(sq(z) + sq(y)));
+  int hipOffset = atan(y / z) * 57.2958;
   
   //Z kinematics ---------
   if(z >= 3.5){
     kneeAngle = acos((sq(thighLength) + sq(shinLength) - sq(length)) / (2 * thighLength * shinLength)) * 57.2958;
     serv_0_angle = (kneeAngle) * 2.17 - 70; //2.17 is the ratio of how far the servo goes to how far the lower leg moves
-    serv_1_angle = ((180 - kneeAngle) / 2) - 9 + offset; //-9 is to correct the default to 90 degrees
+    serv_1_angle = ((180 - kneeAngle) / 2) - 9 + hipOffset; //-9 is to correct the default to 90 degrees
   }
   else{ //stupid spaghetti solution for what to do for z values less than 3.5ish, beyond the max point of the knee joint
     float offset2 = 0;
@@ -103,20 +111,15 @@ void loop() {
   }
 
   //Actually make the servos move ----------
-  if(serv_0_angle < serv0Min){
-    serv_0_angle = serv0Min;
-  }
-  else if(serv_0_angle > serv0Max){
-    serv_0_angle = serv0Max;
-  }
-  if(serv_1_angle < serv1Min){
-    serv_1_angle = serv1Min;
-  }
-  else if(serv_1_angle > serv1Max){
-    serv_1_angle = serv1Max;
-  }
+  if(serv_0_angle < serv0Min){serv_0_angle = serv0Min;}
+  else if(serv_0_angle > serv0Max){serv_0_angle = serv0Max;}
+  if(serv_1_angle < serv1Min){serv_1_angle = serv1Min;}
+  else if(serv_1_angle > serv1Max){serv_1_angle = serv1Max;}
+  if(serv_2_angle < serv2Min){serv_2_angle = serv2Min;}
+  else if(serv_2_angle > serv2Max){serv_2_angle = serv2Max;}
   pwm.setPWM(0, 0, map(serv_0_angle, serv0Min, serv0Max, SERVOMIN, SERVOMAX)); Serial.print("   ∠0: "); Serial.print(serv_0_angle);
   pwm.setPWM(1, 0, map(serv_1_angle, serv1Min, serv1Max, SERVOMIN, SERVOMAX)); Serial.print("   ∠1: "); Serial.print(serv_1_angle);
+  pwm.setPWM(2, 0, map(serv_2_angle, serv2Min, serv2Max, SERVOMIN, SERVOMAX)); Serial.print("   ∠2: "); Serial.print(serv_2_angle);
   Serial.println();
   delay(10);
 }
